@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>启动界面</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- 启动界面容器 -->
+    <div class="launch-screen" id="launchScreen">
+        <!-- 广告点击区域将在JS中动态添加 -->
+    </div>
+    
+    <!-- 倒计时跳过按钮 -->
+    <div class="countdown-btn" id="countdownBtn">
+        <span id="countdownText">5秒 | 跳过</span>
+    </div>
+    
+    <!-- 应用信息展示 -->
+    <div class="app-info">
+        <div class="icon">
+            <img src="logo.png" alt="应用图标">
+        </div>
+        <div class="text">
+            <div class="app-name">蜘蛛侠社区</div>
+            <div class="app-desc">最好用的APP</div>
+        </div>
+    </div>
+
+    <!-- 更新弹窗 -->
+    <div class="update-modal" id="updateModal">
+        <div class="update-content" id="updateContent">
+            <!-- 关闭按钮 -->
+            <button class="close-update" id="closeUpdate">
+                <i class="fas fa-times"></i>
+            </button>
+            
+            <!-- 更新图标 -->
+            <div class="update-icon">
+                <i class="fas fa-check"></i>
+            </div>
+            
+            <!-- 更新标题 -->
+            <div class="update-header">
+                <h2 id="updateTitle">检测到新版本</h2>
+                <!-- 版本号显示在这里 -->
+                <div class="update-version" id="updateVersion">发现新版本 <span id="versionNumber">1.1</span> 可用</div>
+            </div>
+            
+            <!-- 更新内容 -->
+            <div class="update-info" id="updateInfo">
+                本次更新包含多项性能优化和功能改进
+                <ul>
+                    <li>提升应用运行效率</li>
+                    <li>修复多个已知问题</li>
+                    <li>增加新功能模块</li>
+                    <li>优化用户体验</li>
+                </ul>
+                <div class="force-update-notice">
+                    <i class="fas fa-exclamation-triangle"></i> 必须更新才能继续使用
+                </div>
+            </div>
+            
+            <!-- 强制更新提示 -->
+            <div class="force-notice" id="forceNotice">
+                <i class="fas fa-exclamation-triangle"></i> 必须更新才能继续使用应用
+            </div>
+            
+            <!-- 更新操作按钮 -->
+            <div class="update-actions">
+                <button class="btn-later" id="btnLater">稍后再说</button>
+                <button class="btn-update" id="btnUpdate">
+                    <i class="fas fa-download"></i> 立即更新
+                </button>
+            </div>
+        </div>
+    </div>
+<!-- 在HTML文档中引用tj.js -->
+<script src="tj.js"></script>
+
+    <!-- WebIDE接口调用 -->
+    <script>
+        // WebIDE接口调用
+        webapp.circle(false); // 禁用圆形进度条
+        webapp.renew(false); // 禁用自动更新
+        webapp.video(false); // 禁用视频
+        webapp.cache(); // 启用缓存
+        webapp.toast('欢迎使用蜘蛛侠！'); // 显示欢迎提示
+        webapp.setapk(true); // 允许APK安装
+
+        // 检查存储权限
+        if (webapp.bestow()) {
+            // 有存储权限
+        } else {
+            webapp.rights(); // 申请权限
+        }
+        
+        webapp.setapk(true); // 再次确认允许APK安装
+        
+
+        // 检查状态栏通知权限
+        if (webapp.block()) {
+            // 状态栏通知未被屏蔽
+        } else {
+            webapp.unseal(); // 解除屏蔽
+        }
+        
+        // 设置错误处理
+        webapp.error("alert('页面加载失败，请检查网络');");
+        webapp.video(true);
+//设置音视频是否自动播放
+//true是不自动播放 false是自动播放
+//默认是false视频自动播放
+
+webapp.watch(true);
+//设置视频是否自动横屏播放
+//true是横屏播放 false是不横屏
+//默认是false视频不自动横屏播放
+    </script>
+    
+    <!-- 主业务逻辑（包含广告到期检测） -->
+    <script>
+        // 核心配置
+        const LOCAL_VERSION = "5.0.1"; // 本地版本号
+        const API_URL = "http://cloudinject.com/feature/app/get/onlinedialog/ANDROID/1.0?app_id=3d96c7da93254c529e58e9b55aae1f26&device_code=8e1b80fc9b06db28&version_code=50&version_name=2.0.6&_key=c41d8cb0ee845a167e19638046ef7621&serverNo=kCbLlpBPljHg0Ali0gjCahBy0AYSHSMB";
+        const DEFAULT_JUMP_URL = "dh.html"; // 默认跳转地址
+        const DEFAULT_IMAGE = "yuanqdt.webp"; // 默认启动图
+        
+        // 状态变量
+        let countdown = 5; // 倒计时秒数
+        let targetUrl = ""; // 目标跳转URL
+        let updateUrl = ""; // 更新URL
+        let forceUpdate = false; // 是否强制更新
+        let countdownInterval; // 倒计时定时器
+        let updateDetected = false; // 是否检测到更新
+        let launchAdUrl = ""; // 启动广告URL
+        let adExpireTime = ""; // 广告到期时间
+
+        // DOM元素引用
+        const launchScreen = document.getElementById('launchScreen');
+        const countdownText = document.getElementById('countdownText');
+        const countdownBtn = document.getElementById('countdownBtn');
+        const updateModal = document.getElementById('updateModal');
+        const updateContent = document.getElementById('updateContent');
+        const closeUpdate = document.getElementById('closeUpdate');
+        const btnLater = document.getElementById('btnLater');
+        const btnUpdate = document.getElementById('btnUpdate');
+        const versionNumber = document.getElementById('versionNumber');
+        const updateInfo = document.getElementById('updateInfo');
+        const forceNotice = document.getElementById('forceNotice');
+
+        // 初始化函数
+        function init() {
+            versionNumber.textContent = LOCAL_VERSION; // 设置初始版本显示
+            fetchAPIData();
+            startCountdown();
+            
+            countdownBtn.addEventListener('click', skipCountdown);
+            closeUpdate.addEventListener('click', closeUpdateModal);
+            btnLater.addEventListener('click', closeUpdateModal);
+            btnUpdate.addEventListener('click', startUpdate);
+        }
+
+        /**
+         * 版本号比较
+         * @param {string} v1 版本1
+         * @param {string} v2 版本2
+         * @returns {boolean} true表示v1>v2
+         */
+        function isNewVersion(v1, v2) {
+            const parts1 = v1.split('.').map(Number);
+            const parts2 = v2.split('.').map(Number);
+            
+            for (let i = 0; i < Math.max(parts1.length, parts2.length); i++) {
+                const num1 = parts1[i] || 0;
+                const num2 = parts2[i] || 0;
+                
+                if (num1 > num2) return true;
+                if (num1 < num2) return false;
+            }
+            
+            return false;
+        }
+
+        /**
+         * 检查广告是否过期
+         * @param {string} expireTime 到期时间字符串 (格式: YYYY-MM-DD HH:mm:ss)
+         * @returns {boolean} true表示已过期
+         */
+        function isAdExpired(expireTime) {
+            if (!expireTime) return true; // 没有到期时间视为已过期
+            
+            try {
+                // 将到期时间转换为时间戳
+                const expireDate = new Date(expireTime.replace(/-/g, '/'));
+                const currentDate = new Date();
+                
+                // 比较当前时间是否大于到期时间
+                return currentDate > expireDate;
+            } catch (e) {
+                console.error('解析到期时间失败:', e);
+                return true; // 解析失败视为已过期
+            }
+        }
+
+        /**
+         * 获取API数据
+         */
+        function fetchAPIData() {
+            fetch(API_URL)
+                .then(res => res.json())
+                .then(data => {
+                    // 解析启动图URL
+                    const imgMatch = data.result?.content?.match(/启动图【(.*?)】/);
+                    loadImage(imgMatch?.[1] || DEFAULT_IMAGE);
+                    
+                    // 解析目标跳转URL
+                    const urlMatch = data.result?.content?.match(/【(.*?)】/);
+                    targetUrl = urlMatch?.[1] || DEFAULT_JUMP_URL;
+                    
+                    // 解析启动广告URL和到期时间
+                    const adMatch = data.result?.content?.match(/启动广告【(.*?)】/);
+                    const expireMatch = data.result?.content?.match(/到期时间【(.*?)】/);
+                    adExpireTime = expireMatch?.[1] || "";
+                    
+                    // 检查广告是否过期
+                    if (adMatch?.[1] && !isAdExpired(adExpireTime)) {
+                        launchAdUrl = adMatch[1];
+                        addClickPrompt();
+                        countdown = 5; // 有广告时5秒倒计时
+                    } else {
+                        launchAdUrl = "";
+                        countdown = 1; // 无广告或广告过期时1秒倒计时
+                    }
+                    
+                    // 检查更新
+                    checkForUpdates(data.result?.content);
+                })
+                .catch(err => {
+                    console.error('API请求失败:', err);
+                    loadImage(DEFAULT_IMAGE);
+                    targetUrl = DEFAULT_JUMP_URL;
+                    countdown = 2;
+                });
+        }
+
+        /**
+         * 添加点击提示区域
+         */
+        function addClickPrompt() {
+            if (!launchAdUrl) return;
+            
+            const clickArea = document.createElement('div');
+            clickArea.className = 'ad-click-area';
+            clickArea.innerHTML = `
+                <div class="ad-click-prompt" id="adClickPrompt">
+                    <span class="ad-click-text">点击了解详情</span>
+                    <div class="finger-point">
+                        <i class="fas fa-hand-point-up"></i>
+                    </div>
+                </div>
+                <div class="ad-tag">广告</div>
+            `;
+            
+            launchScreen.appendChild(clickArea);
+            
+            // 添加点击事件
+            document.getElementById('adClickPrompt').addEventListener('click', () => {
+                window.open(launchAdUrl, '_blank');
+            });
+        }
+
+        /**
+         * 加载启动图片
+         * @param {string} url 图片URL
+         */
+        function loadImage(url) {
+            const img = new Image();
+            img.src = url;
+            img.onload = () => {
+                launchScreen.innerHTML = '';
+                launchScreen.appendChild(img);
+                
+                // 如果有广告链接，添加点击提示
+                if (launchAdUrl) {
+                    addClickPrompt();
+                }
+            };
+            img.onerror = () => {
+                console.error('图片加载失败，使用默认图');
+                loadImage(DEFAULT_IMAGE);
+            };
+        }
+
+        /**
+         * 开始倒计时
+         */
+        function startCountdown() {
+            countdownInterval = setInterval(() => {
+                countdown--;
+                if (countdown <= 0) {
+                    clearInterval(countdownInterval);
+                    jumpToTarget();
+                    return;
+                }
+                countdownText.textContent = `${countdown}秒 | 跳过`;
+            }, 1000);
+        }
+
+        /**
+         * 跳过倒计时
+         */
+        function skipCountdown() {
+            clearInterval(countdownInterval);
+            jumpToTarget();
+        }
+
+        /**
+         * 跳转到目标URL
+         */
+        function jumpToTarget() {
+            if (targetUrl && !forceUpdate) {
+                window.location.href = targetUrl;
+            }
+        }
+
+        /**
+         * 检查更新
+         * @param {string} content API返回的内容
+         */
+        function checkForUpdates(content) {
+            if (!content) return;
+            
+            // 解析更新信息
+            const versionMatch = content.match(/更新版本【([^】]+)】/);
+            const titleMatch = content.match(/更新标题【([^】]+)】/);
+            const infoMatch = content.match(/更新内容【([^】]+)】/);
+            const urlMatch = content.match(/更新链接【([^】]+)】/);
+            const forceMatch = content.match(/强制更新【([^】]+)】/);
+            
+            if (versionMatch?.[1]) {
+                const remoteVersion = versionMatch[1];
+                
+                // 只有当远程版本大于本地版本时才显示更新
+                if (isNewVersion(remoteVersion, LOCAL_VERSION)) {
+                    updateDetected = true;
+                    clearInterval(countdownInterval);
+                    
+                    // 设置弹窗内容
+                    versionNumber.textContent = remoteVersion;
+                    if (titleMatch?.[1]) {
+                        document.getElementById('updateTitle').textContent = titleMatch[1];
+                    }
+                    if (infoMatch?.[1]) {
+                        updateInfo.innerHTML = infoMatch[1].replace(/\n/g, '<br>');
+                    }
+                    updateUrl = urlMatch?.[1] || "#";
+                    
+                    // 检查强制更新
+                    forceUpdate = forceMatch?.[1]?.toLowerCase() === '是' || 
+                                 forceMatch?.[1]?.toLowerCase() === 'true';
+                    
+                    if (forceUpdate) {
+                        updateContent.classList.add('force-update');
+                        forceNotice.style.display = 'block';
+                        btnLater.style.display = 'none';
+                    } else {
+                        updateContent.classList.remove('force-update');
+                        forceNotice.style.display = 'none';
+                        btnLater.style.display = 'inline-block';
+                    }
+                    
+                    // 显示弹窗
+                    setTimeout(() => {
+                        updateModal.classList.add('active');
+                    }, 300);
+                } else {
+                    console.log('当前已是最新版本');
+                }
+            }
+        }
+
+        /**
+         * 关闭更新弹窗
+         */
+        function closeUpdateModal() {
+            updateModal.classList.remove('active');
+            if (!forceUpdate) {
+                startCountdown();
+            }
+        }
+
+        /**
+         * 开始更新
+         */
+        function startUpdate() {
+            if (updateUrl) {
+                window.open(updateUrl, '_blank');
+            }
+            
+            if (!forceUpdate) {
+                closeUpdateModal();
+            }
+        }
+
+        // 初始化应用
+        init();
+    </script>
+    <script>
+document.addEventListener("DOMContentLoaded", function() {
+  // 屏蔽ID为comiis_foot_memu的元素
+  const targetElement = document.getElementById("comiis_foot_memu");
+  if (targetElement) {
+    targetElement.style.display = "none";
+  }
+
+  // 屏蔽类名为comiis_foot_height的第一个元素
+  const targetElements = document.getElementsByClassName("comiis_foot_height");
+  if (targetElements.length > 0) {
+    targetElements[0].style.display = "none";
+  }
+});
+</script>
+
+</body>
+</html>
